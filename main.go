@@ -3,6 +3,7 @@ package main
 import "fmt"
 import "time"
 import "math/rand"
+import "sync"
 
 type Order struct{
 	ID int
@@ -11,10 +12,26 @@ type Order struct{
 
 func main(){
 	orders := generateOrders(20)
-	
-	processOrders(orders)
 
-	updateOrderStatus(orders)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	
+	go func(){
+		defer wg.Done()
+		processOrders(orders)
+	}()
+
+	go func(){
+		defer wg.Done()
+		updateOrderStatus(orders)
+	}()
+
+	// go func(){
+	// 	defer wg.Done()
+	// 	reportOrderStatus(orders)
+	// }()
+
+	wg.Wait()
 
 	reportOrderStatus(orders)
 
@@ -56,15 +73,13 @@ func generateOrders(count int) []*Order{
 
 func reportOrderStatus(orders []*Order){
 
-	for i:=0; i<5; i++{
-		time.Sleep(1*time.Second)
+	time.Sleep(1*time.Second)
 
-		fmt.Println("---Order Status Report---\n")
+	fmt.Println("---Order Status Report---\n")
 
-		for _, order := range orders{
-			fmt.Printf("Order %d: %s\n", order.ID, order.Status)
-		}
-
-		fmt.Println("-------------------------\n")
+	for _, order := range orders{
+		fmt.Printf("Order %d: %s\n", order.ID, order.Status)
 	}
+
+	fmt.Println("-------------------------\n")
 }
