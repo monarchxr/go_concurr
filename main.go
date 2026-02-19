@@ -8,23 +8,34 @@ import "sync"
 type Order struct{
 	ID int
 	Status string
+	mu sync.Mutex
 }
+
+var(
+	totalUpdates int
+	updateMutex sync.Mutex
+)
 
 func main(){
 	orders := generateOrders(20)
 
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
 	
-	go func(){
-		defer wg.Done()
-		processOrders(orders)
-	}()
+	// go func(){
+	// 	defer wg.Done()
+	// 	processOrders(orders)
+	// }()
 
-	go func(){
-		defer wg.Done()
-		updateOrderStatus(orders)
-	}()
+	for i:=0; i<3; i++{
+		go func(){
+			defer wg.Done()
+			for _,order := range orders{
+				updateOrderStatus(order)
+			}
+		}()
+	}
+	
 
 	// go func(){
 	// 	defer wg.Done()
@@ -35,20 +46,27 @@ func main(){
 
 	reportOrderStatus(orders)
 
-	fmt.Println("all ops completed")
+	fmt.Println("All operations completed")
+	fmt.Printf("Total updates: %d\n", totalUpdates)
 }
 
-func updateOrderStatus(orders []*Order){
-	for _, order := range orders{
-		time.Sleep(
-			time.Duration(rand.Intn(500))*time.Millisecond,
-		)
+func updateOrderStatus(order *Order){
+	order.mu.Lock()
+	time.Sleep(
+		time.Duration(rand.Intn(300))*time.Millisecond,
+	)
 
-		status := []string{"Processing", "Shipped", "Delivered"}[rand.Intn(3)]
-		order.Status = status
+	status := []string{"Processing", "Shipped", "Delivered"}[rand.Intn(3)]
+	order.Status = status
 
-		fmt.Printf("Updated order %d status: %s\n", order.ID, status)
-	}
+	fmt.Printf("Updated order %d status: %s\n", order.ID, status)
+	order.mu.Unlock()
+
+	updateMutex.Lock()
+	defer updateMutex.Unlock()
+	currUpdates := totalUpdates
+	time.Sleep(20*time.Millisecond)
+	totalUpdates = currUpdates + 1
 }
 
 func processOrders(orders []*Order){
