@@ -20,9 +20,10 @@ func main(){
 	// orders := generateOrders(20)
 
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
 
-	orderCh := make(chan *Order)
+	orderCh := make(chan *Order, 20)
+	processedCh := make(chan *Order, 20)
 
 	go func(){
 		defer wg.Done()
@@ -35,7 +36,7 @@ func main(){
 		fmt.Println("Generated orders")
 	}()
 	
-	go processOrders(orderCh, &wg)
+	go processOrders(orderCh, processedCh, &wg)
 
 	// for i:=0; i<3; i++{
 	// 	go func(){
@@ -46,6 +47,24 @@ func main(){
 	// 	}()
 	// }
 	
+	go func(){
+		defer wg.Done()
+
+		for{
+			select{
+			case processedOrder, ok := <-processedCh:
+				if !ok{
+					fmt.Println("Process channel closed")
+					return
+				}
+				fmt.Printf("Processed order %d with status: %s\n", processedOrder.ID, processedOrder.Status)
+			
+			case <- time.After(10*time.Second):
+				fmt.Println("Timeout waiting for operations")
+				return
+			}
+		}
+	}()
 
 	// go func(){
 	// 	defer wg.Done()
@@ -79,16 +98,22 @@ func main(){
 // 	totalUpdates = currUpdates + 1
 // }
 
-func processOrders(orderCh <-chan *Order,wg *sync.WaitGroup){
+func processOrders(inputCh <-chan *Order, outCh chan<- *Order,wg *sync.WaitGroup){
 	
-	defer wg.Done()
+	defer func(){
+		wg.Done()
+		close(outCh)
+	}()
 
-	for order:= range orderCh{
+	for order:= range inputCh{
 		time.Sleep(
 			time.Duration(rand.Intn(500))*time.Millisecond,
 		)
 
-		fmt.Printf("Processing order %d\n", order.ID)
+		order.Status = "Processed"
+		outCh <- order
+
+		// fmt.Printf("Processing order %d\n", order.ID)
 	}
 }
 
