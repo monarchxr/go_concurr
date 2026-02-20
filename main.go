@@ -11,30 +11,40 @@ type Order struct{
 	mu sync.Mutex
 }
 
-var(
-	totalUpdates int
-	updateMutex sync.Mutex
-)
+// var(
+// 	totalUpdates int
+// 	updateMutex sync.Mutex
+// )
 
 func main(){
-	orders := generateOrders(20)
+	// orders := generateOrders(20)
 
 	var wg sync.WaitGroup
-	wg.Add(3)
-	
-	// go func(){
-	// 	defer wg.Done()
-	// 	processOrders(orders)
-	// }()
+	wg.Add(2)
 
-	for i:=0; i<3; i++{
-		go func(){
-			defer wg.Done()
-			for _,order := range orders{
-				updateOrderStatus(order)
-			}
-		}()
-	}
+	orderCh := make(chan *Order)
+
+	go func(){
+		defer wg.Done()
+		for _, order:= range generateOrders(20){
+			orderCh <- order
+		}
+
+		close(orderCh)	//without this the processing results in deadlock, due to receivers waiting for data forever
+
+		fmt.Println("Generated orders")
+	}()
+	
+	go processOrders(orderCh, &wg)
+
+	// for i:=0; i<3; i++{
+	// 	go func(){
+	// 		defer wg.Done()
+	// 		for _,order := range orders{
+	// 			updateOrderStatus(order)
+	// 		}
+	// 	}()
+	// }
 	
 
 	// go func(){
@@ -44,33 +54,36 @@ func main(){
 
 	wg.Wait()
 
-	reportOrderStatus(orders)
+	// reportOrderStatus(orders)
 
 	fmt.Println("All operations completed")
-	fmt.Printf("Total updates: %d\n", totalUpdates)
+	// fmt.Printf("Total updates: %d\n", totalUpdates)
 }
 
-func updateOrderStatus(order *Order){
-	order.mu.Lock()
-	time.Sleep(
-		time.Duration(rand.Intn(300))*time.Millisecond,
-	)
+// func updateOrderStatus(order *Order){
+// 	order.mu.Lock()
+// 	time.Sleep(
+// 		time.Duration(rand.Intn(300))*time.Millisecond,
+// 	)
 
-	status := []string{"Processing", "Shipped", "Delivered"}[rand.Intn(3)]
-	order.Status = status
+// 	status := []string{"Processing", "Shipped", "Delivered"}[rand.Intn(3)]
+// 	order.Status = status
 
-	fmt.Printf("Updated order %d status: %s\n", order.ID, status)
-	order.mu.Unlock()
+// 	fmt.Printf("Updated order %d status: %s\n", order.ID, status)
+// 	order.mu.Unlock()
 
-	updateMutex.Lock()
-	defer updateMutex.Unlock()
-	currUpdates := totalUpdates
-	time.Sleep(20*time.Millisecond)
-	totalUpdates = currUpdates + 1
-}
+// 	updateMutex.Lock()
+// 	defer updateMutex.Unlock()
+// 	currUpdates := totalUpdates
+// 	time.Sleep(20*time.Millisecond)
+// 	totalUpdates = currUpdates + 1
+// }
 
-func processOrders(orders []*Order){
-	for _, order := range orders{
+func processOrders(orderCh <-chan *Order,wg *sync.WaitGroup){
+	
+	defer wg.Done()
+
+	for order:= range orderCh{
 		time.Sleep(
 			time.Duration(rand.Intn(500))*time.Millisecond,
 		)
